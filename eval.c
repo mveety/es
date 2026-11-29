@@ -45,8 +45,11 @@ forkexec(char *file, List *list, int flags)
 	if(flags & eval_inchild)
 		inchild = TRUE;
 
+	if(flags & run_cleanenv)
+		fprint(2, "note: forkexec: running with clean environment");
+
 	gcdisable();
-	env = mkenv();
+	env = mkenv(flags & run_cleanenv);
 	pid = efork(!inchild, FALSE);
 	if(pid == 0) {
 		execve(file, vectorize(list)->vector, env->vector);

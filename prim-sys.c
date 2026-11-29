@@ -50,11 +50,20 @@ PRIM(fork) {
 
 PRIM(run) {
 	char *file;
+	int tmp_evalflags = evalflags;
+
 	if(list == NULL)
-		fail("$&run", "usage: %%run file argv0 argv1 ...");
+		fail("$&run", "usage: %%run [-p] file argv0 argv1 ...");
 	Ref(List *, lp, list);
+	if(termeq(lp->term, "-p")){
+		tmp_evalflags |= run_cleanenv;
+		lp = lp->next;
+		if(lp == nil)
+			fail("$&run", "usage: %%run [-p] file argv0 argv1 ...");
+	}
+	fprint(2, "note: $&run: tmp_evalflags = %x\n", tmp_evalflags);
 	file = getstr(lp->term);
-	lp = forkexec(file, lp->next, evalflags);
+	lp = forkexec(file, lp->next, tmp_evalflags);
 	RefReturn(lp);
 }
 

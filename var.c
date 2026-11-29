@@ -456,23 +456,41 @@ varpop(Push *push)
 	rootlist = rootlist->next->next;
 }
 
+typedef struct {
+	int ignore_functions;
+} MkenvArgs;
+
 void
-mkenv0(void *dummy, char *key, void *value)
+mkenv0(void *vargs, char *key, void *value)
 {
 	Var *var = value;
 	char *envstr;
 	Vector *newenv;
 	List *lp = nil;
+	MkenvArgs *args;
+	char *needle = "__%02x";
 
+	args = vargs;
 	assert(gcisblocked());
 	if(var == NULL || var->defn == NULL || (var->flags & var_isinternal) || !isexported(key))
 		return;
 
-	if(var->env == NULL || (rebound && (var->flags & var_hasbindings))) {
-		for(lp = var->defn; lp != nil; lp = lp->next)
+	if(args->ignore_functions || var->env == NULL || (rebound && (var->flags & var_hasbindings))) {
+		for(lp = var->defn; lp != nil; lp = lp->next){
 			if(lp->term->kind == tkObject)
 				return;
+			if(args->ignore_functions && isclosure(lp->term)){
+				fprint(2, "note: mkenv0: %s contains a closure: skipping\n", key);
+				return;
+			}
+		}
 		envstr = str(ENV_FORMAT, key, var->defn);
+		if(args->ignore_functions){
+			if(strstr(envstr, needle) != nil){
+				fprint(2, "note: mkenv0: %s requires protection: skipping\n", key);
+				return;
+			}
+		}
 		var->env = envstr;
 	}
 	assert(env->count < env->alloclen);
@@ -488,12 +506,19 @@ mkenv0(void *dummy, char *key, void *value)
 }
 
 Vector *
-mkenv(void)
+mkenv(int cleanenv)
 {
+	MkenvArgs mkenvargs = {0};
+
+	if(cleanenv){
+		isdirty = TRUE;
+		mkenvargs.ignore_functions = 1;
+		fprint(2, "note: mkenv: clean environment\n");
+	}
 	if(isdirty || rebound) {
 		env->count = envmin;
 		gcdisable(); /* TODO: make this a good guess */
-		dictforall(vars, mkenv0, NULL);
+		dictforall(vars, mkenv0, &mkenvargs);
 		gcenable();
 		env->vector[env->count] = NULL;
 		isdirty = FALSE;
@@ -504,6 +529,8 @@ mkenv(void)
 		memcpy(sortenv->vector, env->vector, sizeof(char *) * (env->count + 1));
 		sortvector(sortenv);
 	}
+	if(cleanenv) // make sure to clean up next round
+		isdirty = TRUE;
 	return sortenv;
 }
 

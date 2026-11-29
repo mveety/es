@@ -47,6 +47,7 @@ enum {
 	run_nowritefile = (1 << 9),	  /* W */
 	run_nochdir = (1 << 10),	  /* C */
 	run_fatalflagset = (1 << 11), /* F */
+	run_cleanenv = (1 << 12),     /* no flag, don't export non-variables */
 
 	run_sandbox =
 		(run_noforkexec | run_noreadfile | run_nowritefile | run_nochdir | run_fatalflagset),
@@ -444,7 +445,7 @@ extern void varhide(Var *v);
 extern void varunhide(Var *v);
 extern Boolean varishidden(Var *v);
 extern void vardef(char *, Binding *, List *);
-extern Vector *mkenv(void);
+extern Vector *mkenv(int cleanenv);
 extern void setnoexport(List *list);
 extern void addtolist(void *arg, char *key, void *value);
 extern List *listvars(Boolean internal);
