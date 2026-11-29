@@ -5,11 +5,17 @@ set-direnv_conf_enable = @ arg _ {
 	if {! ~ $arg true false} {
 		return $direnv_conf_enable
 	}
-	match $arg (
-		true { fn-%cdhook = @{ direnv_cdhook $* } }
-		false { fn-%cdhook= }
-	)
-	result $arg
+	(e s) = <={try access -n direnv -1e -xf $path}
+	if {! $e } {
+		match $arg (
+			true { fn-%cdhook = @{ direnv_cdhook $* } }
+			false { fn-%cdhook= }
+		)
+		result $arg
+	} {
+		fn-%cdhook=
+		result disabled
+	}
 }
 
 defconf direnv print-on-unload true
